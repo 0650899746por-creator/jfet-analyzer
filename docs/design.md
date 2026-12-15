@@ -10,7 +10,7 @@
 
 - **FR-01 — Transfer point:** รับ `I_DSS`, `V_P`, `V_GS` แล้วคืน `I_D` จาก `I_DSS(1 − V_GS/V_P)²` สำหรับ `V_P ≤ V_GS ≤ 0`, คืน 0 เมื่อ `V_GS ≤ V_P` (cutoff) และแจ้ง error เมื่อ `V_GS > 0` หรือ `V_P ≥ 0`
 - **FR-02 — Transfer curve:** รับ `I_DSS`, `V_P` และจำนวนจุด `n` แล้วสร้างชุดข้อมูล `n` จุดตั้งแต่ `V_GS = V_P` ถึง `0 V` แบบกระจายสม่ำเสมอ (loop/array) สำหรับนำไปพล็อต
-- **FR-03 — Plot:** พล็อตกราฟ `I_D (mA) vs V_GS (V)` แสดงชื่อแกน หน่วย grid และบันทึกเป็น `outputs/transfer_curve.png`
+- **FR-03 — Plot:** พล็อตกราฟ `I_D (mA) vs V_GS (V)` แสดงชื่อแกน หน่วย grid พร้อมจุด Q และบันทึกเป็น `outputs/transfer_curve.png`; พล็อตคำตอบเชิงกราฟของ self-bias (transfer ตัดกับเส้น `I_D = −V_GS/R_S`) เป็น `outputs/self_bias_loadline.png`
 - **FR-04 — Self-bias Q-point:** รับ `V_DD, R_D, R_S, I_DSS, V_P` แก้สมการ `V_GS = −I_D·R_S` ร่วมกับ Shockley ด้วย bisection บน `[V_P, 0]` แล้วคืน `I_DQ, V_GSQ, V_DSQ`
 - **FR-05 — Region check & warning:** ตรวจ `V_DS ≥ V_GS − V_P` และแสดงสถานะ `valid` หรือ `warning (model not applicable)` พร้อมข้อความเตือน; ปฏิเสธพารามิเตอร์ที่ผิดด้วย error แทนการแสดงผลสำเร็จ
 - **FR-06 — Verification runner:** รันชุดกรณีทดสอบ J1–J6 แล้วพิมพ์ตาราง `Input → Expected → Observed → PASS/FAIL`
@@ -84,7 +84,7 @@ flowchart LR
 |---|---|---|---|
 | `jfet_model.py` | `idss, vp, vgs` | ตรวจค่า, แยก region, คำนวณ Shockley | `drain_current()` → dict `{id_mA, vgs_V, region, note}`; `transfer_curve()` → list[dict] |
 | `self_bias.py` | `vdd, rd, rs, idss, vp` | bisection บน `[V_P, 0]`, คำนวณ Q-point, ตรวจ saturation | `solve_self_bias()` → dict `{idq_mA, vgsq_V, vdsq_V, status, warnings, ...}` |
-| `main.py` | CLI subcommands `transfer / bias / verify` | เรียกโมดูล, พิมพ์ตาราง, บันทึกกราฟ | ผลลัพธ์ทางหน้าจอ + `outputs/transfer_curve.png` |
+| `main.py` | CLI subcommands `plot / transfer / bias / verify` | เรียกโมดูล, พิมพ์ตาราง, บันทึกกราฟ | ผลลัพธ์ทางหน้าจอ + `outputs/transfer_curve.png` + `outputs/self_bias_loadline.png` |
 
 ## 8. Design Decision / Approval
 

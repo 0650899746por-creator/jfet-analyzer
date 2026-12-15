@@ -107,6 +107,114 @@ def cmd_bias(args: argparse.Namespace) -> int:
     return 0
 
 
+def _save_transfer_plot(idss: float, vp: float, out_path: str,
+                        qpoint: dict | None = None,
+                        title: str | None = None) -> None:
+    """Plot I_D (mA) vs V_GS (V) with optional Q-point marker."""
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+
+    points = transfer_curve(idss, vp, 201)
+    vgs = [p["vgs_V"] for p in points]
+    ids = [p["id_mA"] for p in points]
+
+    fig, ax = plt.subplots(figsize=(7.4, 4.8))
+    ax.plot(vgs, ids, color="#07766e", linewidth=2.2,
+            label="Transfer curve I_D(V_GS)")
+    if qpoint is not None:
+        vq, iq = qpoint["vgsq_V"], qpoint["idq_mA"]
+        ax.axvline(vq, color="#a7c6c3", linestyle="--", linewidth=1.1)
+        ax.axhline(iq, color="#a7c6c3", linestyle="--", linewidth=1.1)
+        ax.plot([vq], [iq], "o", color="#a65a2c", markersize=9,
+                markeredgecolor="white", zorder=5,
+                label="Q-point (V_GSQ={:.2f} V, I_DQ={:.2f} mA)".format(vq, iq))
+        ax.annotate("Q", (vq, iq), textcoords="offset points", xytext=(8, 8),
+                    color="#815025", fontsize=13, fontweight="bold")
+
+    ax.set_xlabel("V_GS (V)")
+    ax.set_ylabel("I_D (mA)")
+    ax.set_title(title or "N-channel JFET Transfer Characteristic (Shockley)")
+    ax.grid(True, linestyle="--", alpha=0.5)
+    ax.axhline(0, color="grey", linewidth=0.8)
+    ax.set_xlim(min(vgs) - 0.2, 0.2)
+    ax.set_ylim(-0.5, max(ids) * 1.15)
+    ax.legend(loc="upper left", fontsize=9)
+    fig.tight_layout()
+    os.makedirs(os.path.dirname(out_path) or ".", exist_ok=True)
+    fig.savefig(out_path, dpi=150)
+    plt.close(fig)
+
+
+def _save_loadline_plot(idss: float, vp: float, rs: float, result: dict,
+                        out_path: str) -> None:
+    """Plot the self-bias graphical solution (transfer curve + bias line)."""
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+
+    points = transfer_curve(idss, vp, 201)
+    vgs = [p["vgs_V"] for p in points]
+    ids = [p["id_mA"] for p in points]
+    # Self-bias line: I_D = -V_GS / R_S (through the origin, slope -1/R_S).
+    line_vgs = [vp, 0.0]
+    line_id = [-v / rs for v in line_vgs]
+
+    fig, ax = plt.subplots(figsize=(7.4, 4.8))
+    ax.plot(vgs, ids, color="#07766e", linewidth=2.2,
+            label="Transfer curve I_D(V_GS)")
+    ax.plot(line_vgs, line_id, color="#a65a2c", linewidth=2,
+            label="Self-bias line I_D = -V_GS/R_S")
+    vq, iq = result["vgsq_V"], result["idq_mA"]
+    ax.plot([vq], [iq], "o", color="#a65a2c", markersize=9,
+            markeredgecolor="white", zorder=5,
+            label="Q-point (V_GSQ={:.2f} V, I_DQ={:.2f} mA)".format(vq, iq))
+    ax.annotate("Q", (vq, iq), textcoords="offset points", xytext=(8, 8),
+                color="#815025", fontsize=13, fontweight="bold")
+
+    status = ("VALID (saturation)"
+              if result["saturation_ok"] else "WARNING: model not applicable")
+    ax.set_title("Self-Bias Graphical Solution - " + status)
+    ax.set_xlabel("V_GS (V)")
+    ax.set_ylabel("I_D (mA)")
+    ax.grid(True, linestyle="--", alpha=0.5)
+    ax.axhline(0, color="grey", linewidth=0.8)
+    ax.set_xlim(min(vgs) - 0.2, 0.2)
+    ax.set_ylim(-0.5, max(max(ids), max(line_id)) * 1.15)
+    ax.legend(loc="upper left", fontsize=9)
+    fig.tight_layout()
+    os.makedirs(os.path.dirname(out_path) or ".", exist_ok=True)
+    fig.savefig(out_path, dpi=150)
+    plt.close(fig)
+
+
+def cmd_plot(args: argparse.Namespace) -> int:
+    """Generate both required graphs: transfer+Q-point and self-bias load-line."""
+    errors = validate_transfer_params(args.idss, args.vp)
+    if errors:
+        return _fail("; ".join(errors))
+    try:
+        result = solve_self_bias(args.vdd, args.rd, args.rs, args.idss, args.vp)
+    except ValueError as exc:
+        return _fail(str(exc))
+    if result["status"] == "no_valid_root":
+        return _fail(result["warnings"][0])
+
+    transfer_out = os.path.abspath(args.transfer_out)
+    loadline_out = os.path.abspath(args.loadline_out)
+    _save_transfer_plot(
+        args.idss, args.vp, transfer_out, qpoint=result,
+        title="N-channel JFET Transfer Characteristic with Q-point "
+              "(I_DSS={:g} mA, V_P={:g} V)".format(args.idss, args.vp),
+    )
+    _save_loadline_plot(args.idss, args.vp, args.rs, result, loadline_out)
+    print("Transfer curve + Q-point saved to: " + transfer_out)
+    print("Self-bias load-line saved to: " + loadline_out)
+    print("Q-point: I_DQ={:.4f} mA, V_GSQ={:.4f} V, V_DSQ={:.4f} V, status={}".format(
+        result["idq_mA"], result["vgsq_V"], result["vdsq_V"], result["status"]))
+    return 0
+
+
 def _record(results: list, case: str, expected: str, observed: str, passed: bool) -> None:
     results.append((case, expected, observed, "PASS" if passed else "FAIL"))
 
@@ -197,6 +305,19 @@ def build_parser() -> argparse.ArgumentParser:
     p_bias.add_argument("--idss", type=float, default=8.0)
     p_bias.add_argument("--vp", type=float, default=-4.0)
     p_bias.set_defaults(func=cmd_bias)
+
+    p_plot = sub.add_parser(
+        "plot", help="save transfer+Q-point and self-bias load-line graphs")
+    p_plot.add_argument("--idss", type=float, default=8.0)
+    p_plot.add_argument("--vp", type=float, default=-4.0)
+    p_plot.add_argument("--vdd", type=float, default=15.0)
+    p_plot.add_argument("--rd", type=float, default=2.0, help="R_D in kOhm")
+    p_plot.add_argument("--rs", type=float, default=1.0, help="R_S in kOhm")
+    p_plot.add_argument("--transfer-out",
+                        default=os.path.join(ROOT, "outputs", "transfer_curve.png"))
+    p_plot.add_argument("--loadline-out",
+                        default=os.path.join(ROOT, "outputs", "self_bias_loadline.png"))
+    p_plot.set_defaults(func=cmd_plot)
 
     p_verify = sub.add_parser("verify", help="run verification cases J1-J6")
     p_verify.set_defaults(func=cmd_verify)
