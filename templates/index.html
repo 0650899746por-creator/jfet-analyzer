@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="th">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>FET Bias &amp; Q-Point Analyzer</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+  <header class="hero">
+    <div class="wrap">
+      <p class="overline">ENG29 2121 · LAB 06</p>
+      <h1>FET Bias &amp; Q-Point Analyzer</h1>
+      <p class="sub">วิเคราะห์จุดทำงาน DC ของ N-channel FET — JFET · d-MOSFET · e-MOSFET<br>
+        Fixed · Self · Voltage-Divider · Feedback bias (EE01–EE09)</p>
+    </div>
+  </header>
+
+  <main class="wrap layout">
+    <!-- ---------------- Controls ---------------- -->
+    <section class="panel controls">
+      <h2>1 · เลือกกรณีและอุปกรณ์</h2>
+
+      <label class="field">
+        <span>Case preset (EE01–EE09)</span>
+        <select id="caseSelect"></select>
+      </label>
+
+      <div class="row">
+        <label class="field">
+          <span>Device</span>
+          <select id="deviceSelect"></select>
+        </label>
+        <label class="field">
+          <span>Bias method</span>
+          <select id="biasSelect"></select>
+        </label>
+      </div>
+
+      <h2>2 · ปรับพารามิเตอร์</h2>
+      <div id="paramGrid" class="param-grid"></div>
+      <p class="hint">ค่าเปลี่ยนแล้วระบบคำนวณ Q-point ใหม่ทันที · หน่วย V, kΩ, mA (K: mA/V²)</p>
+      <div class="actions">
+        <button id="computeBtn" type="button">คำนวณ Q-point</button>
+        <button id="resetBtn" type="button" class="ghost">รีเซ็ตเป็น Case</button>
+      </div>
+      <p id="errorBox" class="error hidden"></p>
+    </section>
+
+    <!-- ---------------- Results ---------------- -->
+    <section class="panel results">
+      <div class="result-head">
+        <div>
+          <p class="kicker" id="resultCase">—</p>
+          <h2 id="resultTitle">Q-Point</h2>
+        </div>
+        <span id="statusBadge" class="badge">—</span>
+      </div>
+
+      <div class="metrics">
+        <div class="metric"><span class="m-label">I<sub>DQ</sub></span><span class="m-value" id="mIdq">—</span><span class="m-unit">mA</span></div>
+        <div class="metric"><span class="m-label">V<sub>GSQ</sub></span><span class="m-value" id="mVgsq">—</span><span class="m-unit">V</span></div>
+        <div class="metric"><span class="m-label">V<sub>DSQ</sub></span><span class="m-value" id="mVdsq">—</span><span class="m-unit">V</span></div>
+        <div class="metric"><span class="m-label">V<sub>G</sub></span><span class="m-value" id="mVg">—</span><span class="m-unit">V</span></div>
+        <div class="metric"><span class="m-label">V<sub>S</sub></span><span class="m-value" id="mVs">—</span><span class="m-unit">V</span></div>
+        <div class="metric"><span class="m-label">V<sub>D</sub></span><span class="m-value" id="mVd">—</span><span class="m-unit">V</span></div>
+      </div>
+
+      <div id="warningBox" class="warn-box hidden"></div>
+
+      <h3>สมการที่ใช้</h3>
+      <div class="equations">
+        <p><b>Device:</b> <span id="eqDevice">—</span></p>
+        <p><b>Bias:</b> <span id="eqBias">—</span></p>
+        <p><b>Nodes:</b> <span id="eqNodes">—</span></p>
+        <p class="region-line"><b>Region check:</b> <span id="eqRegion">—</span></p>
+      </div>
+
+      <h3>กราฟทางวิศวกรรม</h3>
+      <div class="graphs">
+        <figure>
+          <img id="plotTransfer" alt="Transfer curve and bias line with Q-point">
+          <figcaption>A · Transfer Curve × Bias Line (จุดตัด = Q)</figcaption>
+        </figure>
+        <figure>
+          <img id="plotLoadline" alt="DC drain load line with Q-point">
+          <figcaption>B · DC Drain Load Line + Q</figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <!-- ---------------- Schematic ---------------- -->
+    <section class="panel schematic-panel">
+      <div class="schematic-head">
+        <div>
+          <p class="kicker">CIRCUIT · BIAS TOPOLOGY</p>
+          <h2 id="schematicTitle">วงจรไบอัสและความสัมพันธ์ของขา</h2>
+        </div>
+        <p class="schematic-side">Schematic เปลี่ยนตามชนิด FET และวิธีไบอัส · ค่าที่แสดงตรงกับ Input ปัจจุบัน</p>
+      </div>
+      <div id="schematic" class="schematic"></div>
+      <p id="schematicCaption" class="hint"></p>
+    </section>
+  </main>
+
+  <footer class="wrap">
+    <p>ENG29 2121 · Lab 06 · Student-designed Web UI · DC ideal model — ตรวจ Operating Region ทุกครั้ง</p>
+  </footer>
+
+  <script id="bootstrap" type="application/json">{{ bootstrap | tojson }}</script>
+  <script src="{{ url_for('static', filename='app.js') }}"></script>
+</body>
+</html>
