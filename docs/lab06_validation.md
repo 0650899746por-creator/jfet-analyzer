@@ -198,7 +198,9 @@ V_GS = (7 ± √(49 + 32))/4 = (7 ± 9)/4 = +4 V หรือ −0.5 V
 | EE09: `K` 1 → 2 mA/V² | `I_DQ=4.000 mA, V_GSQ=V_DSQ=4.000 V` | `I_DQ=4.270 mA, V_GSQ=V_DSQ=3.461 V` | Feedback จาก Drain ผ่าน `R_D` ทำให้ `I_D` เปลี่ยนน้อยกว่าแบบ Fixed (negative feedback): กระแสเพิ่มเล็กน้อยและ `V_GS=V_D` ลดลง |
 | EE02: `V_DD` 15 → 6 V | `I_DQ=2.000 mA, V_GSQ=−2.000 V, V_DSQ=9.000 V` | `I_DQ=2.000 mA, V_GSQ=−2.000 V, V_DSQ=0.000 V`, badge **WARNING** | Load line เลื่อนจน `V_DS=0 V < V_GS−V_P=2 V` → โมเดล saturation ใช้ไม่ได้ ต้องเตือน (ดูข้อ 5) |
 
-**หลักฐาน UI ของการเปลี่ยนค่า:** `outputs/lab06/ui_EE02_warning_vdd6.png` (แสดง `V_DD=6` ในช่อง input, การ์ด `V_DSQ=0.000`, badge WARNING, กราฟ B มี Q ที่ `V_DS=0` และแถบ Ohmic) และ `outputs/lab06/ui_EE07_cutoff.png` (แสดง `V_G=1` → badge CUTOFF)
+**หลักฐาน UI ของการเปลี่ยนค่า:** `outputs/lab06/ui_EE02_rs2.png` (แสดง `R_S=2` → `I_DQ=1.219 mA, V_GSQ=−2.438 V, V_DSQ=10.123 V`), `outputs/lab06/ui_EE02_warning_vdd6.png` (แสดง `V_DD=6` ในช่อง input, การ์ด `V_DSQ=0.000`, badge WARNING, กราฟ B มี Q ที่ `V_DS=0` และแถบ Ohmic) และ `outputs/lab06/ui_EE07_cutoff.png` (แสดง `V_G=1` → badge CUTOFF)
+
+**Fixed Bias (EE01/EE04/EE07) — Source grounded:** UI ซ่อนช่อง `R_S` (ไม่ใช่พารามิเตอร์ของวงจร) และเมื่อสลับจาก Self/Divider/Feedback มาที่ Fixed ระบบตั้ง `R_S = 0`; API/เอนจินบังคับ `R_S = 0` เช่นกัน แม้ส่ง `R_S = 2 kΩ` มาก็ได้ `V_S = 0, V_GS = V_G = −2 V, V_DSQ = 11 V` (ตรวจใน `verify_lab06.py` → PASS) — สอดคล้องสมการ Fixed Bias `V_GS = V_G`
 
 ---
 
@@ -228,9 +230,11 @@ V_GS = (7 ± √(49 + 32))/4 = (7 ± 9)/4 = +4 V หรือ −0.5 V
 ### 5.3 Invalid — EE01 (JFET Fixed) ที่ `V_G = +1 V` (เกต JFET ต้อง reverse-biased)
 
 - `V_GSQ = +1.000 V > 0 V` → อยู่นอกแบบจำลอง reverse-biased gate ของ N-JFET
-- badge: **`INVALID (model/region)`**; เตือน 2 เรื่อง:
-  - `V_GS > 0 V is outside the reverse-biased gate model of a JFET.`
+- badge: **`INVALID (model/region)`**; ไม่รายงาน `MODEL VALID`; เตือน 2 เรื่อง:
+  - `V_GS = 1.000 V > 0 V is outside the reverse-biased gate model of a JFET; this is not a valid Q-point.`
   - `V_DS = -10.000 V <= 0 V: the supply/resistors cannot support this operating point.`
+- `Region check`: `V_GSQ = 1.000 V > 0 V → outside the reverse-biased N-JFET gate model (INVALID result).`
+- ตัวเลข Shockley (`I_DQ=12.500 mA, V_DSQ=−10 V`) แสดงไว้เพื่อวินิจฉัยว่าสูตรจะให้ค่าอะไรถ้าฝืนใช้ แต่กำกับด้วย badge INVALID และคำเตือนชัดเจนว่าไม่ใช่ Q-point ที่ใช้ได้
 - กราฟ A ระบายสีช่วง `V_GS > 0` เป็นสีแดงพร้อม legend "V_GS > 0: outside JFET gate model"; กราฟ B ขยายแกนลบให้เห็น Q ที่ `V_DS=−10 V` และแสดงบริเวณ Ohmic — ผู้ใช้เห็นข้อจำกัดชัดเจน ไม่ถูกตีความว่าใช้ได้
 
 ![UI EE01 Invalid](../outputs/lab06/ui_EE01_invalid.png)
@@ -239,7 +243,8 @@ V_GS = (7 ± √(49 + 32))/4 = (7 ± 9)/4 = +4 V หรือ −0.5 V
 
 | Input ที่ลอง | ผลลัพธ์ |
 |---|---|
-| EE01 แก้ `R_S = −1 kΩ` ใน UI | กล่อง error: `R_S must be >= 0 kOhm.`; การ์ดผล/กราฟถูกล้างเป็น `—` (ไม่ค้างค่าเดิม) |
+| EE02 แก้ `R_S = −1 kΩ` ใน UI (Self-Bias แสดงช่อง `R_S`) | กล่อง error: `R_S must be >= 0 kOhm.`; การ์ดผล/กราฟถูกล้างเป็น `—` (ไม่ค้างค่าเดิม) |
+| ส่ง `R_S = 2 kΩ` พร้อม Fixed Bias (`verify_lab06.py`) | เอนจินบังคับ `R_S = 0` → `V_S = 0, V_GS = V_G, V_DSQ = 11 V`; UI ซ่อนช่อง `R_S` สำหรับ Fixed Bias → PASS |
 | `src/verify_lab06.py` เรียก `V_P = +2 V` | `ok=false`, error `V_P must be < 0 V for an N-channel device.` → `Invalid input V_P = +2 V rejected: PASS` |
 | คู่ device–bias นอกขอบเขต เช่น JFET + Feedback | `ok=false`, error `Feedback Bias is not a standard JFET circuit in EE01-EE09.` |
 | ค่าที่ไม่ใช่ตัวเลขใน `/api/solve` | `ok=false`, error `Parameter '...' must be a number` |
@@ -247,6 +252,7 @@ V_GS = (7 ± √(49 + 32))/4 = (7 ± 9)/4 = +4 V หรือ −0.5 V
 **กราฟหลักฐาน Warning/Cutoff/Invalid (export โดย `--export`):**
 
 - `outputs/lab06/WARN_EE02_VDD6_transfer.png`, `WARN_EE02_VDD6_loadline.png`
+- `outputs/lab06/OHMIC_EE02_VDD7_transfer.png`, `OHMIC_EE02_VDD7_loadline.png` (`V_DS=1 V > 0` แต่ `< 2 V` → Ohmic)
 - `outputs/lab06/CUTOFF_EE07_VG1_transfer.png`, `CUTOFF_EE07_VG1_loadline.png`
 - `outputs/lab06/INVALID_EE01_VG1_transfer.png`, `INVALID_EE01_VG1_loadline.png`
 
@@ -258,13 +264,14 @@ V_GS = (7 ± √(49 + 32))/4 = (7 ± 9)/4 = +4 V หรือ −0.5 V
 
 1. เปิด `http://127.0.0.1:5000/` → โหลดค่าเริ่มต้น EE02, badge `MODEL VALID (saturation)`, กราฟทั้งสองโหลดสำเร็จ (`naturalWidth ~684 px`), schematic SVG แสดง JFET Self-Bias, ไม่มี console error
 2. เลือก Case EE01→EE09 ผ่าน `#caseSelect` ครั้งละ Case → อ่าน `.metric`, badge, `#eqRegion` และตรวจว่าตรงกับตาราง coverage ทุก Case
-3. แก้ `R_S` ใน EE02: `1 → 2 kΩ` → ผลอัปเดตเป็น `1.219 / −2.438 / 10.123`; กดปุ่ม Reset → กลับเป็น `2.000 / −2.000 / 9.000`
+3. แก้ `R_S` ใน EE02: `1 → 2 kΩ` → ผลอัปเดตเป็น `1.219 / −2.438 / 10.123`; กดปุ่ม Reset → กลับเป็น `2.000 / −2.000 / 9.000` (หลักฐาน: `ui_EE02_rs2.png`)
 4. แก้ `V_T` ใน EE07: `2 → 3 V` → `I_DQ 4.000 → 1.000 mA`, `V_DSQ 7.000 → 13.000 V`
 5. แก้ `V_G` ใน EE07: `4 → 1 V` → badge เปลี่ยนเป็น `CUTOFF (I_D approx 0)`, `I_DQ=0.000`
 6. แก้ `V_DD` ใน EE02: `15 → 6 V` → badge `WARNING: model not applicable`, ข้อความเตือนแสดงในกล่อง warning, กราฟ/load line เปลี่ยนตาม
 7. แก้ `V_G` ใน EE01: `−2 → 1 V` → badge `INVALID (model/region)`, คำเตือน 2 รายการ
-8. ใส่ `R_S = −1` → กล่อง error แสดง `R_S must be >= 0 kOhm.` และผลเดิมถูกล้าง
-9. สลับ Case ต่อเนื่องเร็ว ๆ (stress) → ไม่มี response เก่ามาทับผลใหม่ (request ถูก serialize + coalesce) และค่าในช่อง input ตรงกับ Case/state ปัจจุบัน
+8. ใส่ `R_S = −1` ใน EE02 → กล่อง error แสดง `R_S must be >= 0 kOhm.` และผลเดิมถูกล้าง
+9. สลับ Bias ของ EE02 ไปเป็น Fixed Bias → UI โหลด Case อ้างอิง EE01 (`V_G=−2 V`), ซ่อนช่อง `R_S` (`R_S = 0`), schematic วาด Source ลงกราวด์ตรง ๆ, ได้ `I_DQ=2.000 mA, V_GSQ=−2.000 V, V_DSQ=11.000 V`, badge `MODEL VALID` ตรงกับ EE01
+10. สลับ Case ต่อเนื่องเร็ว ๆ (stress) → ไม่มี response เก่ามาทับผลใหม่ (request ถูก serialize + coalesce) และค่าในช่อง input ตรงกับ Case/state ปัจจุบัน
 
 **Screenshot หลักฐาน UI:**
 
@@ -274,6 +281,7 @@ V_GS = (7 ± √(49 + 32))/4 = (7 ± 9)/4 = +4 V หรือ −0.5 V
 | `outputs/lab06/ui_EE03_divider.png` | EE03 JFET Divider: V_G=3 V ≠ V_GSQ=−1.127 V, schematic R1/R2 + R_S |
 | `outputs/lab06/ui_EE04_dmosfet_fixed.png` | EE04 d-MOSFET Fixed V_G=+1 V: I_DQ=12.5 mA, schematic d-MOSFET + แบตเตอรี่ขั้ว + |
 | `outputs/lab06/ui_EE09_feedback.png` | EE09 e-MOSFET Feedback: V_G=V_D=4 V, schematic R_G จาก Drain→Gate (e-MOSFET channel ขาดช่วง) |
+| `outputs/lab06/ui_EE02_rs2.png` | เปลี่ยน `R_S` 1 → 2 kΩ: Q ใหม่ (1.219 mA, −2.438 V, 10.123 V), schematic แสดง `R_S = 2 kΩ` |
 | `outputs/lab06/ui_EE02_warning_vdd6.png` | Warning เมื่อ V_DD=6: V_DSQ=0, badge WARNING, กราฟ B แสดง Q ที่ขอบ Ohmic |
 | `outputs/lab06/ui_EE07_cutoff.png` | Cutoff เมื่อ V_G=1 < V_T: badge CUTOFF, I_DQ=0, V_DSQ=15 |
 | `outputs/lab06/ui_EE01_invalid.png` | Invalid เมื่อ V_G=+1 บน JFET: badge INVALID, เตือน V_GS>0 และ V_DS<0, กราฟ A ระบายสีแดงช่วง V_GS>0 |

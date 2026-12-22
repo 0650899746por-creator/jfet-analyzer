@@ -93,11 +93,16 @@
     const set = new Set(["vdd", "rd"]);
     if (device === "emosfet") { set.add("vt"); set.add("k"); }
     else { set.add("idss"); set.add("vp"); }
-    if (bias === "fixed") { set.add("vg"); set.add("rs"); }
+    if (bias === "fixed") { set.add("vg"); }
     else if (bias === "self") { set.add("rs"); }
     else if (bias === "divider") { set.add("r1"); set.add("r2"); set.add("rs"); }
     else if (bias === "feedback") { set.add("rs"); }
     return set;
+  }
+
+  function canonicalizeParams() {
+    // Fixed Bias in this lab is Source-grounded: R_S is not a circuit parameter.
+    if (state.bias === "fixed") state.params.rs = 0;
   }
 
   function refreshVisibility() {
@@ -124,6 +129,7 @@
     });
     deviceSelect.value = state.device;
     fillBiasOptions();
+    canonicalizeParams();
     refreshVisibility();
     writeParamsToInputs();
     renderSchematic();
@@ -131,21 +137,40 @@
   }
 
   // ---- Events ----
+  function codeForPair(device, bias) {
+    return caseCodes.find((code) => {
+      const c = boot.cases[code];
+      return c.device === device && c.bias === bias;
+    });
+  }
+
+  function applyPairCase() {
+    // Selecting Device/Bias loads the reference case for that pair so the
+    // result label (EE01-EE09) always matches the parameters actually used.
+    const code = codeForPair(state.device, state.bias);
+    if (code) {
+      caseSelect.value = code;
+      applyCase(code);
+    } else {
+      canonicalizeParams();
+      refreshVisibility();
+      writeParamsToInputs();
+      renderSchematic();
+      scheduleCompute();
+    }
+  }
+
   caseSelect.addEventListener("change", () => applyCase(caseSelect.value));
 
   deviceSelect.addEventListener("change", () => {
     state.device = deviceSelect.value;
     fillBiasOptions();
-    refreshVisibility();
-    renderSchematic();
-    scheduleCompute();
+    applyPairCase();
   });
 
   biasSelect.addEventListener("change", () => {
     state.bias = biasSelect.value;
-    refreshVisibility();
-    renderSchematic();
-    scheduleCompute();
+    applyPairCase();
   });
 
   el("computeBtn").addEventListener("click", () => compute());
@@ -218,7 +243,7 @@
   }
 
   const BIAS_CAPTIONS = {
-    fixed: "V_GS = V_G − I_D·R_S (R_S = 0 → V_GS = V_G)",
+    fixed: "V_GS = V_G (Fixed Bias: Source grounded, R_S = 0)",
     self: "V_G = 0 ผ่าน R_G (I_G = 0) → V_S = I_D·R_S → V_GS = −I_D·R_S",
     divider: "V_G = V_DD·R2/(R1+R2) → V_GS = V_G − I_D·R_S",
     feedback: "R_G ต่อ Drain→Gate (I_G ≈ 0 → V_G = V_D) → V_GS = V_DD − I_D·(R_D+R_S)",
@@ -243,14 +268,20 @@
     parts.push(svgDot(xB, 122));
     parts.push(svgLabel(254, 113, "V_D", "start", "lbl small"));
 
-    // Source branch, source resistor, ground
+    // Source branch, source resistor (0 -> plain wire = source grounded), ground
     parts.push(svgWire(220, 242, xB, 242));
     parts.push(svgDot(xB, 242));
-    parts.push(svgWire(xB, 242, xB, 254));
-    parts.push(svgResistorV(xB, 254, 294));
-    parts.push(svgWire(xB, 294, xB, 304));
+    if (p.rs > 0) {
+      parts.push(svgWire(xB, 242, xB, 254));
+      parts.push(svgResistorV(xB, 254, 294));
+      parts.push(svgWire(xB, 294, xB, 304));
+      parts.push(svgLabel(xB + 16, 278, `R_S = ${fmtNum(p.rs)} kΩ`));
+    } else {
+      parts.push(svgWire(xB, 242, xB, 304));
+      parts.push(svgLabel(xB + 16, 268, "R_S = 0", "start", "lbl small"));
+      parts.push(svgLabel(xB + 16, 282, "(source grounded)", "start", "lbl small"));
+    }
     parts.push(svgGround(xB, 304));
-    parts.push(svgLabel(xB + 16, 278, `R_S = ${fmtNum(p.rs)} kΩ` + (p.rs === 0 ? " (short)" : "")));
     parts.push(svgLabel(254, 236, "V_S", "start", "lbl small"));
 
     // Device

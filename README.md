@@ -5,6 +5,8 @@
 - **Lab 06 (Web):** N-channel **JFET / d-MOSFET / e-MOSFET** × **Fixed / Self / Voltage-Divider / Feedback Bias** — เลือก Case หรือแก้ค่า parameter แล้วเห็น `I_DQ, V_GSQ, V_DSQ`, `V_G/V_S/V_D`, สถานะ/คำเตือน, สมการ+region check, กราฟ Transfer+Bias line และ Drain Load Line และ schematic เปลี่ยนตามทันที
 - **Lab 05 (CLI เดิม):** คงไฟล์และคำสั่งเดิมทั้งหมด (`src/jfet_model.py`, `src/self_bias.py`, `src/main.py`) ยังรันและผ่านชุดตรวจ J1–J6 เหมือนเดิม
 
+**Repository:** https://github.com/0650899746por-creator/jfet-analyzer
+
 **ข้อตกลงหน่วย:** `V / kΩ / mA / mA/V²` (ดังนั้น `V = mA × kΩ`) · `V_P < 0` สำหรับ JFET/d-MOSFET · `K` หน่วย `mA/V²` สำหรับ e-MOSFET
 
 ---
@@ -35,7 +37,7 @@ python app.py
 - **แถบควบคุม:** เลือก Case preset `EE01`–`EE09`, เลือก Device (`JFET / d-MOSFET / e-MOSFET`) และ Bias (`Fixed / Self / Voltage-Divider / Feedback` เฉพาะคู่ที่รองรับ), ช่องกรอกพารามิเตอร์เฉพาะที่วงจรนั้นใช้ (หน่วยกำกับทุกช่อง), ปุ่มคำนวณและปุ่ม Reset เป็น Case — แก้ค่าแล้วคำนวณและอัปเดตกราฟ/schematic อัตโนมัติ
 - **ผลลัพธ์:** การ์ด `I_DQ (mA)`, `V_GSQ (V)`, `V_DSQ (V)`, `V_G (V)`, `V_S (V)`, `V_D (V)` + badge สถานะ (`MODEL VALID` / `WARNING` / `CUTOFF` / `INVALID`) + กล่องคำเตือน + สมการอุปกรณ์ สมการไบอัส และข้อความตรวจ Operating Region
 - **กราฟ 2 รูป:** (A) Transfer Characteristic + Bias Line ตัดกันที่ Q — JFET ระบายสีช่วง `V_GS > 0` ว่าไม่อยู่ในแบบจำลอง; (B) DC Drain Load Line + Q — ระบายสีบริเวณ Ohmic/triode (`V_DS < V_GS − V_*`)
-- **Schematic (SVG):** เปลี่ยนสัญลักษณ์และ topology ตาม Device/Bias (R_D, R_S, R1/R2, R_G, แหล่ง V_DD/V_G พร้อมขั้วแบตเตอรี่) และแสดงค่าตาม input ล่าสุด
+- **Schematic (SVG):** เปลี่ยนสัญลักษณ์และ topology ตาม Device/Bias (R_D, R_S, R1/R2, R_G, แหล่ง V_DD/V_G พร้อมขั้วแบตเตอรี่) และแสดงค่าตาม input ล่าสุด; เมื่อ `R_S = 0` วาด Source เป็นสายตรงลงกราวด์พร้อมป้าย `R_S = 0 (source grounded)`
 
 ## กรณีอ้างอิง EE01–EE09 (ค่าเริ่มต้นในระบบ)
 
@@ -59,7 +61,7 @@ python app.py
 |---|---|---|
 | JFET / d-MOSFET | `I_D = I_DSS(1 − V_GS/V_P)²` | `V_P < 0`; JFET ต้อง `V_GS ≤ 0` (ถ้า `V_GS > 0` → INVALID); `V_GS ≤ V_P` → cutoff |
 | e-MOSFET | `I_D = K(V_GS − V_T)²` | `K > 0, V_T > 0`; `V_GS ≤ V_T` → cutoff (`I_D = 0`) |
-| Fixed | `V_GS = V_G − I_D·R_S` | EE01/EE04/EE07 ใช้ `R_S = 0` |
+| Fixed | `V_GS = V_G` (Source grounded, `R_S = 0`) | ระบบบังคับ `R_S = 0` และ UI ซ่อนช่อง `R_S`; EE01/EE04/EE07 ใช้ Source grounded |
 | Self | `V_GS = −I_D·R_S` | `V_G = 0` |
 | Voltage-Divider | `V_G = V_DD·R2/(R1+R2)`, `V_GS = V_G − I_D·R_S` | `R1,R2 > 0` |
 | Feedback | `V_G = V_D = V_DD − I_D·R_D`, `V_GS = V_DD − I_D(R_D+R_S)` | เกตต่อ Drain ผ่าน R_G (`I_G = 0`) |
@@ -90,7 +92,7 @@ python src/main.py verify
 - `docs/lab06_ideas.md` — ไอเดียก่อนใช้ AI + AI Review
 - `docs/lab06_design.md` — Problem, FR/NFR, Acceptance Criteria, สมการ, I/O Contract, Architecture
 - `docs/lab06_validation.md` — Coverage EE01–EE09, ตรวจสมการ 7 ตัวอย่าง, กราฟ, Sensitivity, Warning/Cutoff/Invalid, UI evidence และคำตอบคำถาม 5 ข้อ
-- `outputs/lab06/` — กราฟ `EE01`–`EE09` (transfer/loadline), `WARN_*`, `CUTOFF_*`, `INVALID_*` และ screenshot UI `ui_*.png`
+- `outputs/lab06/` — กราฟ `EE01`–`EE09` (transfer/loadline), `WARN_*`, `OHMIC_*`, `CUTOFF_*`, `INVALID_*` และ screenshot UI `ui_*.png` (รวม `ui_EE02_rs2.png` แสดงการเปลี่ยน `R_S` 1 → 2 kΩ)
 
 ## โครงสร้างไฟล์ (Lab 06 เพิ่มจาก Lab 05)
 

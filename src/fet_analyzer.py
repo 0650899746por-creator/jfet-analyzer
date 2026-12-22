@@ -149,6 +149,8 @@ def gate_voltage_at_zero(bias: str, p: dict) -> float:
 
 def effective_resistance(bias: str, p: dict) -> float:
     """Slope term R_eff so that V_GS = V_G0 - I_D * R_eff."""
+    if bias == "fixed":
+        return 0.0  # Fixed bias in EE01/04/07: Source grounded, V_GS = V_G
     if bias == "feedback":
         return p["rd"] + p["rs"]
     return p["rs"]
@@ -166,6 +168,9 @@ def solve(device: str, bias: str, params: dict) -> dict:
             "params": p,
             "errors": errors,
         }
+    if bias == "fixed":
+        # Canonical Fixed Bias (EE01/04/07): Source grounded -> V_GS = V_G, V_S = 0.
+        p["rs"] = 0.0
 
     vg0 = gate_voltage_at_zero(bias, p)
     reff = effective_resistance(bias, p)
@@ -229,7 +234,8 @@ def solve(device: str, bias: str, params: dict) -> dict:
     elif region == "out_of_range":
         status = "invalid"
         warnings.append(
-            "V_GS > 0 V is outside the reverse-biased gate model of a JFET."
+            "V_GS = {0:.3f} V > 0 V is outside the reverse-biased gate model "
+            "of a JFET; this is not a valid Q-point.".format(vgsq)
         )
         if vds <= 0:
             warnings.append(
@@ -432,7 +438,7 @@ def describe(result: dict) -> dict:
     vdsq = result["vdsq_V"]
 
     if device in ("jfet", "dmosfet"):
-        device_eq = "I_D = I_DSS (1 − V_GS/V_P)²  =  {0:g} · (1 − V_GS/({1:g}))²".format(
+        device_eq = "I_D (mA) = I_DSS (mA) · (1 − V_GS (V)/V_P (V))²  =  {0:g} · (1 − V_GS/({1:g}))²".format(
             p["idss"], p["vp"])
         vth_symbol = "V_P"
         vth = p["vp"]
@@ -440,7 +446,7 @@ def describe(result: dict) -> dict:
         overdrive_txt = "V_GSQ − V_P = {0:.3f} − ({1:g}) = {2:.3f} V".format(
             vgsq, p["vp"], overdrive)
     else:
-        device_eq = "I_D = K (V_GS − V_T)²  =  {0:g} · (V_GS − {1:g})²".format(
+        device_eq = "I_D (mA) = K (mA/V²) · (V_GS (V) − V_T (V))²  =  {0:g} · (V_GS − {1:g})²".format(
             p["k"], p["vt"])
         vth_symbol = "V_T"
         vth = p["vt"]
@@ -449,21 +455,18 @@ def describe(result: dict) -> dict:
             vgsq, p["vt"], overdrive)
 
     if bias == "fixed":
-        if p["rs"] == 0:
-            bias_eq = "V_GS = V_G − I_D·R_S = {0:g} V (R_S = 0 → source grounded)".format(p["vg"])
-        else:
-            bias_eq = "V_GS = V_G − I_D·R_S = {0:g} − I_D·{1:g}".format(p["vg"], p["rs"])
+        bias_eq = "V_GS (V) = V_G (V) = {0:g} V  (Fixed Bias: Source grounded, R_S = 0)".format(p["vg"])
     elif bias == "self":
         bias_eq = ("V_G = 0 V (gate referenced to ground through R_G, I_G = 0) ; "
-                   "V_GS = −I_D·R_S = −I_D·{0:g}".format(p["rs"]))
+                   "V_GS (V) = −I_D (mA)·R_S (kΩ) = −I_D·{0:g}".format(p["rs"]))
     elif bias == "divider":
         vg = p["vdd"] * p["r2"] / (p["r1"] + p["r2"])
-        bias_eq = ("V_G = V_DD·R2/(R1+R2) = {0:g}·{1:g}/({2:g}+{1:g}) = {3:.3f} V ; "
-                   "V_GS = V_G − I_D·R_S = {3:.3f} − I_D·{4:g}".format(
+        bias_eq = ("V_G (V) = V_DD (V)·R2 (kΩ)/(R1+R2) (kΩ) = {0:g}·{1:g}/({2:g}+{1:g}) = {3:.3f} V ; "
+                   "V_GS (V) = V_G (V) − I_D (mA)·R_S (kΩ) = {3:.3f} − I_D·{4:g}".format(
                        p["vdd"], p["r2"], p["r1"], vg, p["rs"]))
     else:
-        bias_eq = ("V_G = V_D (gate tied to drain through R_G, I_G = 0) ; "
-                   "V_GS = V_DD − I_D·(R_D+R_S) = {0:g} − I_D·{1:g}".format(
+        bias_eq = ("V_G (V) = V_D (V) (gate tied to drain through R_G, I_G = 0) ; "
+                   "V_GS (V) = V_DD (V) − I_D (mA)·[R_D+R_S] (kΩ) = {0:g} − I_D·{1:g}".format(
                        p["vdd"], p["rd"] + p["rs"]))
 
     nodes = ("V_G = {0:.3f} V, V_S = {1:.3f} V, V_D = {2:.3f} V, "
